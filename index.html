@@ -175,7 +175,7 @@ const LINES={join:"안녕하세요~ 2026 연말 시상식 MC 여니예요! 닉�
   "award.reveal":"수상자를 발표합니다. 축하의 박수~! 수상자는 1점 획득!",
   "manito.draw":"두근두근 마니또 시간! 내 화면에 뜬 이름은 아직 비밀이에요~ 쉿!",
   "manito.reveal":"전체 공개! 자기 마니또에게 선물을 전달해 주세요~",
-  "letter.answer":"내년 연말의 나에게 편지를 써요. 이 편지는 내 폰에만 남고 아무에게도 안 보여요.",
+  "letter.answer":"내년 연말의 나에게 편지를 써요. 글을 쓰고, 편지지를 고르면 여니가 예쁘게 담아 드릴게요!",
   end:"대상 발표! 올해도 수고 많았어요. 내년에도 여니가 기다릴게요~"};
 
 /* 코너별 여니 대사. 어워즈와 주관식은 위 목록과 같은 순서예요. 목록을 바꾸면 여기도 같이 바꿔 주세요 */
@@ -232,7 +232,7 @@ async function initRemote(){banner("연결하는 중이에요");
   try{await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js")}
   catch(e){banner("연결 도구를 불러오지 못했어요. 새로고침해 주세요.",true);return}
   sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-  S.host=new URLSearchParams(location.search).get("host")==="1";
+  const hq=new URLSearchParams(location.search).get("host");if(hq==="1"||hq==="0")ls.set("ys_host",hq);S.host=ls.get("ys_host")==="1";
   S.me=ls.get("ys_pid");if(!S.me){S.me="u"+Math.random().toString(36).slice(2,10);ls.set("ys_pid",S.me)}
   S.letter=ls.get("ys_letter")||"";S.paper=parseInt(ls.get("ys_paper")||"0",10)||0;
   await pull();
@@ -337,8 +337,10 @@ let wipeArmed=false;
 function vLobby(m){const c=el("div","card");c.appendChild(el("h2","","입장한 사람"));
   const b=el("div","chips");pids().forEach(p=>b.appendChild(el("span","chip done"+(p===S.me?" me":""),nick(p))));c.appendChild(b);
   c.appendChild(el("p","hint","총 6부 · 약 60분 · 답변은 MC가 공개할 때까지 서로 안 보여요"));m.appendChild(c);
-  if(S.host&&!DEMO){const w=el("button","btn ghost",wipeArmed?"한 번 더 누르면 입장과 답변이 전부 지워져요":"지난 기록 지우고 새로 시작");
-    w.onclick=()=>{if(!wipeArmed){wipeArmed=true;render(true);return}wipeArmed=false;sb.from("party").delete().eq("room",ROOM).then(()=>{S.kv={};pull()})};m.appendChild(w)}}
+  if(S.host)wipeBtn(m)}
+function wipeBtn(m){const w=el("button","btn ghost",wipeArmed?"한 번 더 누르면 입장과 답변이 전부 지워져요":"기록 전부 지우고 새로 시작");
+  w.onclick=()=>{if(!wipeArmed){wipeArmed=true;render(true);return}wipeArmed=false;
+    if(sb)sb.from("party").delete().eq("room",ROOM).then(()=>{S.kv={};pull()});else{S.kv={};lastView="";render(true)}};m.appendChild(w)}
 
 const SUG={food:{t:"빠진 유행 음식이 있나요?",d:"목록에 없는 올해 유행 음식이 떠오르면 추가해 주세요. 추가하면 모두의 화면에 먹어봤는지 묻는 창이 떠요.",b:"유행 음식 제안하기",p:"음식 이름 (16자까지)",n:16,go:"모두에게 물어보기",base:()=>FOODS},
   my:{t:"묻고 싶은 질문이 있나요?",d:"질문을 추가하면 모두가 답하게 돼요. 답변은 누가 썼게에서 같이 공개돼요.",b:"질문 제안하기",p:"질문 (30자까지)",n:30,go:"모두에게 물어보기",base:()=>MYQ},
@@ -456,7 +458,7 @@ const PAPERS=[{n:"크림 노트",bg:"#fff4dc",ink:"#3a2a2a",acc:"#e8476a",pan:"r
   {n:"눈 오는 날",bg:"#dff1ff",ink:"#22406a",acc:"#3f7fc4",pan:"rgba(255,255,255,.7)"},
   {n:"시상식",bg:"#8f2039",ink:"#3a2a2a",acc:"#c2334d",pan:"rgba(255,244,220,.95)"}];
 function wrapText(x,text,maxW){const out=[];String(text).split("\n").forEach(par=>{let line="";for(const ch of par){if(x.measureText(line+ch).width>maxW&&line){out.push(line);line=ch}else line+=ch}out.push(line)});return out}
-function drawLetter(cv){const W=1080,H=1350,x=cv.getContext("2d"),pi=S.paper||0,P=PAPERS[pi]||PAPERS[0];cv.width=W;cv.height=H;
+function drawLetter(cv,pp){const W=1080,H=1350,x=cv.getContext("2d"),pi=pp==null?(S.paper||0):pp,P=PAPERS[pi]||PAPERS[0];cv.width=W;cv.height=H;
   let seed=7+pi;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   x.fillStyle=P.bg;x.fillRect(0,0,W,H);
   if(pi===0){x.fillStyle="rgba(232,71,106,.18)";for(let y=0;y<H;y+=48)x.fillRect(0,y,W,4);x.fillStyle="rgba(63,127,196,.25)";x.fillRect(40,0,6,H)}
@@ -478,28 +480,40 @@ function drawLetter(cv){const W=1080,H=1350,x=cv.getContext("2d"),pi=S.paper||0,
 function refreshLetter(){const im=$("letterImg"),a=$("letterSave");if(!im)return;const go=()=>{const im2=$("letterImg");if(!im2)return;const cv=document.createElement("canvas");
     try{drawLetter(cv);const u=cv.toDataURL("image/png");im2.src=u;if($("letterSave"))$("letterSave").href=u}catch(e){im2.alt="이미지를 만들지 못했어요. 글 복사를 이용해 주세요."}};
   if(document.fonts&&document.fonts.load)document.fonts.load('40px "Galmuri11"').then(go,go);else go()}
+function fontThen(fn){if(document.fonts&&document.fonts.load)document.fonts.load('40px "Galmuri11"').then(fn,fn);else fn()}
 function vLetter(m,st,ph,mine){
-  if(!mine){const c=el("div","card");c.appendChild(el("h2","","2027년 연말의 나에게"));
-    c.appendChild(el("p","hint","내년 이맘때 받아 볼 편지예요. 이 폰에만 저장되고 친구들에게는 안 보여요. 다 쓰면 예쁜 편지지에 담아 드려요."));
+  if(S.lstage==null)S.lstage=mine?2:0;const stage=S.lstage;
+  m.appendChild(el("p","hint","편지 쓰기 "+(stage+1)+" / 3 단계"));
+  if(stage===0){const c=el("div","card");c.appendChild(el("h2","","2027년 연말의 나에게"));
+    c.appendChild(el("p","hint","내년 이맘때 받아 볼 편지예요. 이 폰에만 저장되고 친구들에게는 안 보여요."));
     const t=el("textarea","field letter");t.id="letterBox";t.maxLength=600;t.placeholder="안녕, 1년 뒤의 나야...";t.value=S.letter;
-    t.oninput=()=>{S.letter=t.value;ls.set("ys_letter",S.letter)};c.appendChild(t);m.appendChild(c);
-    const b=el("button","btn","편지 다 썼어요");b.onclick=()=>{if(!S.letter.trim()){t.focus();return}put("a|letter|"+S.me,true,true)};m.appendChild(b);return}
+    t.oninput=()=>{S.letter=t.value;ls.set("ys_letter",S.letter)};c.appendChild(t);
+    const lab=el("label","btn ghost",S.photo?"사진 바꾸기":"사진이나 그림 넣기 (선택)");lab.style.marginTop="12px";lab.style.textAlign="center";
+    const fi=el("input");fi.type="file";fi.accept="image/*";fi.id="letterPhoto";fi.style.display="none";
+    fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const i2=new Image();i2.onload=()=>{S.photo=i2;render(true)};i2.src=rd.result};rd.readAsDataURL(f)};
+    lab.appendChild(fi);c.appendChild(lab);
+    c.appendChild(el("p","hint",S.photo?"사진 1장이 들어갔어요. 이 폰 안에서만 쓰이고 어디에도 올라가지 않아요.":"넣은 사진은 이 폰 안에서만 쓰이고 어디에도 올라가지 않아요."));
+    if(S.photo){const rm=el("button","skip","사진 빼기");rm.type="button";rm.onclick=()=>{S.photo=null;render(true)};c.appendChild(rm)}
+    m.appendChild(c);
+    const b=el("button","btn","다 썼어요 · 편지지 고르러 가기 ▶");b.onclick=()=>{if(!S.letter.trim()){$("letterBox").focus();return}S.lstage=1;render(true);scrollTo(0,0)};m.appendChild(b);return}
+  if(stage===1){const c=el("div","card");c.appendChild(el("h2","","편지지를 골라 주세요"));const g=el("div","two");
+    PAPERS.forEach((p,i)=>{const b=el("button","pick"+((S.paper||0)===i?" on":""));b.type="button";b.style.padding="6px";b.setAttribute("aria-pressed",(S.paper||0)===i?"true":"false");
+      const cv=el("canvas");cv.style.cssText="display:block;width:100%;height:auto";cv.width=1080;cv.height=1350;b.appendChild(cv);b.appendChild(el("div","",((S.paper||0)===i?"✔ ":"")+p.n));
+      fontThen(()=>{try{drawLetter(cv,i)}catch(e){}});b.onclick=()=>{S.paper=i;ls.set("ys_paper",String(i));render(true)};g.appendChild(b)});
+    c.appendChild(g);m.appendChild(c);
+    const b=el("button","btn","이 편지지로 완성하기 ▶");b.onclick=()=>{S.lstage=2;put("a|letter|"+S.me,true,true);scrollTo(0,0)};m.appendChild(b);
+    const e=el("button","btn ghost","◀ 글 고치러 돌아가기");e.onclick=()=>{S.lstage=0;render(true)};m.appendChild(e);return}
   const c=el("div","card");c.appendChild(el("h2","","편지 완성!"));
-  const im=el("img");im.id="letterImg";im.alt="편지지에 담긴 내 편지";im.style.cssText="display:block;width:100%;border:3px solid var(--ink)";c.appendChild(im);
-  c.appendChild(el("p","hint","편지지 고르기"));const g=el("div","chips");
-  PAPERS.forEach((p,i)=>{const b=el("button","pick"+((S.paper||0)===i?" on":""),p.n);b.type="button";b.style.padding="6px 10px";b.style.fontSize="14px";
-    b.onclick=()=>{S.paper=i;ls.set("ys_paper",String(i));render(true)};g.appendChild(b)});c.appendChild(g);
-  const lab=el("label","btn ghost",S.photo?"사진 바꾸기":"사진 넣기 (선택)");lab.style.marginTop="12px";lab.style.textAlign="center";
-  const fi=el("input");fi.type="file";fi.accept="image/*";fi.id="letterPhoto";fi.style.display="none";
-  fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const i2=new Image();i2.onload=()=>{S.photo=i2;render(true)};i2.src=rd.result};rd.readAsDataURL(f)};
-  lab.appendChild(fi);c.appendChild(lab);
-  if(S.photo){const rm=el("button","skip","사진 빼기");rm.type="button";rm.onclick=()=>{S.photo=null;render(true)};c.appendChild(rm)}
-  c.appendChild(el("p","hint","사진은 이 폰 안에서만 쓰이고 어디에도 올라가지 않아요."));m.appendChild(c);
+  const im=el("img");im.id="letterImg";im.alt="편지지에 담긴 내 편지";im.style.cssText="display:block;width:100%;border:3px solid var(--ink)";c.appendChild(im);m.appendChild(c);
   const a=el("a","btn","편지 이미지 저장하기");a.id="letterSave";a.download="2027년의-나에게.png";a.style.textAlign="center";a.style.textDecoration="none";m.appendChild(a);
-  m.appendChild(el("p","hint","저장 버튼이 안 되면 위 편지 이미지를 길게 눌러 저장해 주세요. 카카오톡 나와의 채팅 예약 메시지에는 아래 버튼으로 글을 복사해 붙여 넣으면 돼요."));
-  m.appendChild(copyBtn("편지 글 복사하기",()=>"[2026년의 내가 보내는 편지]\n"+S.letter,"복사했어요! 카톡 예약 메시지에 붙여 넣기"));
-  const e=el("button","btn ghost","편지 고치기");e.onclick=()=>put("a|letter|"+S.me,false,true);m.appendChild(e);
-  countCard(m,"편지 쓴 사람");refreshLetter()}
+  m.appendChild(el("p","hint","저장 버튼이 안 되면 위 편지 이미지를 길게 눌러 저장해 주세요."));
+  const how=el("div","card");how.appendChild(el("h2","","이제 이렇게 해 주세요"));
+  ["편지 이미지를 저장해요.","카카오톡을 열고 맨 위 내 프로필의 '나와의 채팅'에 들어가요.","입력창 왼쪽 + 버튼을 누르고 '예약 메시지'를 골라요.","저장한 편지 이미지를 넣고, 발송 날짜를 2027년 12월 31일로 맞춰요.","예약 버튼을 누르면 끝! 1년 뒤에 편지가 도착해요."]
+    .forEach((t,i)=>how.appendChild(el("p","",(i+1)+". "+t)));
+  how.appendChild(el("p","hint","예약 메시지에 이미지가 안 들어가면, 아래 버튼으로 글을 복사해서 붙여 넣어 주세요."));m.appendChild(how);
+  m.appendChild(copyBtn("편지 글 복사하기",()=>"[2026년의 내가 보내는 편지]\n"+S.letter,"복사했어요! 예약 메시지에 붙여 넣기"));
+  const e=el("button","btn ghost","편지나 편지지 고치기");e.onclick=()=>{S.lstage=0;put("a|letter|"+S.me,false,true)};m.appendChild(e);
+  countCard(m,"편지 완성한 사람");refreshLetter()}
 
 function memoir(){const out=["2026 연말 시상식 회고록",""],sc=scores();
   out.push("[최종 순위]");sc.forEach((s,i)=>out.push((i+1)+"위 "+nick(s.pid)+" "+s.n+"점"));out.push("");
@@ -512,7 +526,9 @@ function vEnd(m){const sc=scores(),top=sc.length?sc[0].n:0,w=el("div","card");
   w.appendChild(el("h2","","🏆 2026 대상"));w.appendChild(el("div","food",sc.filter(s=>s.n===top).map(s=>nick(s.pid)).join(", ")||"모두"));m.appendChild(w);
   scoreCard(m,"최종 점수판");
   const c=el("div","card memo");memoir().forEach((line,i)=>{if(i===0||line.startsWith("["))c.appendChild(el("h2","",line));else if(line)c.appendChild(el("div","",line))});
-  m.appendChild(c);m.appendChild(copyBtn("회고록 복사하기",()=>memoir().join("\n"),"복사했어요! 단톡방에 붙여 넣기"))}
+  m.appendChild(c);m.appendChild(copyBtn("회고록 복사하기",()=>memoir().join("\n"),"복사했어요! 단톡방에 붙여 넣기"));
+  if(S.host){const c2=el("div","card");c2.appendChild(el("h2","","호스트 메뉴"));c2.appendChild(el("p","hint","대기실로 돌아가면 입장한 사람과 답변은 그대로 남아요. 완전히 새로 하려면 기록을 지워 주세요."));m.appendChild(c2);
+    const b=el("button","btn ghost","첫 화면(대기실)으로 돌아가기");b.onclick=()=>go(0,0,0);m.appendChild(b);wipeBtn(m)}}
 
 function renderFoot(){const f=$("foot"),st=step(),ph=phase(),s=state();f.textContent="";
   if(ph==="anon"||ph==="unmask"){const rk=readyKey(),n=pids().filter(p=>has(rk,p)).length,all=pids().length,mine=has(rk,S.me),bar=el("div","hostbar");
