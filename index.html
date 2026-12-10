@@ -46,6 +46,18 @@ h1,h2{font-family:var(--display);margin:0;text-wrap:balance;line-height:1.3}
 .mc{display:flex;gap:12px;align-items:flex-end;padding:16px 16px 4px}
 .mc canvas{width:96px;height:120px;flex:none;image-rendering:pixelated;animation:bob 1s steps(2) infinite}
 @keyframes bob{50%{transform:translateY(-4px)}}
+.mc canvas.sway{animation:sway 1.2s steps(4) infinite;transform-origin:50% 100%}
+.mc canvas.peek{animation:peek .5s steps(2) infinite}
+.mc canvas.jump{animation:jump .6s steps(3) infinite}
+.mc canvas.tilt{animation:tilt 1.6s steps(2) infinite;transform-origin:50% 100%}
+.mc canvas.float{animation:float 2.4s steps(6) infinite}
+.mc canvas.spin{animation:spin 1.2s steps(4) infinite}
+@keyframes sway{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@keyframes peek{50%{transform:translateX(4px)}}
+@keyframes jump{33%{transform:translateY(-14px)}66%{transform:translateY(-6px)}}
+@keyframes tilt{50%{transform:rotate(10deg)}}
+@keyframes float{50%{transform:translateY(-8px)}}
+@keyframes spin{25%{transform:scaleX(-1) translateY(-8px)}50%{transform:scaleX(-1)}75%{transform:translateY(-8px)}}
 .bubble{position:relative;flex:1;min-width:0;background:var(--cream);color:var(--ink);padding:10px 12px;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);min-height:64px;font-size:15px}
 .bubble::before{content:"";position:absolute;left:-12px;bottom:14px;width:9px;height:9px;background:var(--cream);border:3px solid var(--ink);border-right:0}
 .bubble b{display:block;font-size:12px;color:var(--curtain2)}
@@ -84,6 +96,9 @@ label.lab{display:block;font-size:14px;color:var(--gold);margin:10px 0 4px}
 .ans .who{display:block;font-size:12px;color:var(--curtain2);margin-top:4px}
 button.ans{text-align:left;width:100%;cursor:pointer;border-radius:0}
 .ans.sel{background:var(--pink)}
+.modal{position:fixed;inset:0;background:rgba(10,5,20,.8);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal .card{width:100%;max-width:420px;display:flex;flex-direction:column;gap:12px}
+.skip{grid-column:1/-1;background:none;border:0;color:var(--cream);font-size:12px;text-decoration:underline;cursor:pointer;padding:2px}
 .ans.win{box-shadow:0 0 0 3px var(--gold)}
 .rank{display:grid;grid-template-columns:5.5em 1fr 3.2em;gap:8px;align-items:center;font-size:14px}
 .rank .bar{height:16px;background:var(--ink);border:2px solid var(--ink)}
@@ -130,18 +145,17 @@ const MEMES=[
   {q:"영크크",answer:"코르티스 노래 Young Creator Crew의 줄임말. 젊은 감각이라는 뜻이고 반대말은 늙크크예요."}];
 const MYQ=["올해 제일 잘 산 물건은?","올해의 흑역사 한 줄 고백","올해 나를 가장 많이 웃게 한 것은?","올해 가장 맛있게 먹은 한 끼는?","올해 새로 생긴 습관이나 취미는?","나의 2026년을 한 단어로 하면?"];
 const AWARDS=["10년 뒤에도 제일 안 변할 사람","무인도에 같이 가고 싶은 사람","카톡 답장 제일 느린 사람","갑자기 불러도 바로 나와줄 사람","맛집 제일 잘 아는 사람"];
-const TREND_URL="https://www.instablank.com/meme"; /* 트민녀 테스트에서 여는 밈 사전 */
-const TREND_N=20; /* 밈 사전 위에서부터 몇 개를 볼지 */
+const TREND_URL="https://www.instablank.com/meme"; /* 2부에서 같이 구경하는 밈 사전 */
 const PASS_MAX_PICKS=0; /* 밈 심사: 틀렸다고 고른 사람이 이 숫자 이하면 득점. 0이면 아무도 안 골라야 득점 */
 const EMOJIS=["😂","👏","😱","💖","🔥"];
 
 const STEPS=[{id:"lobby",type:"lobby",round:"대기실",ph:["wait"]},
   {id:"food",type:"food",round:"1부 · 먹어봤다 안 먹어봤다",ph:["answer","reveal"]},
-  {id:"trend",type:"trend",round:"2부 · 트민녀 테스트",ph:["answer","reveal"]},
-  ...MEMES.map((m,i)=>Object.assign({id:"meme"+i,type:"meme",round:"3부 · 이 밈 설명해봐 "+(i+1)+"/"+MEMES.length,ph:["answer","judge","reveal"]},m)),
-  {id:"my",type:"myform",round:"4부 · 나의 2026",ph:["answer"]},
-  ...MYQ.map((q,i)=>({id:"myshow"+i,type:"myshow",i,q,round:"4부 · 누가 썼게 "+(i+1)+"/"+MYQ.length,ph:["anon","unmask"]})),
-  ...AWARDS.map((q,i)=>({id:"aw"+i,type:"award",q,round:"5부 · 친구 어워즈 "+(i+1)+"/"+AWARDS.length,ph:["answer","reveal"]})),
+  {id:"trend",type:"trend",round:"2부 · 나는 트민녀였을까",ph:["wait"]},
+  {id:"my",type:"myform",round:"3부 · 나의 2026",ph:["answer"]},
+  {id:"myshow",type:"myshow",round:"3부 · 누가 썼게",ph:["anon","unmask"]},
+  {id:"award",type:"award",round:"4부 · 친구 어워즈",ph:["answer","reveal"]},
+  {id:"manito",type:"manito",round:"5부 · 마니또 선물 교환",ph:["draw","reveal"]},
   {id:"letter",type:"letter",round:"6부 · 내년의 나에게",ph:["answer"]},
   {id:"end",type:"end",round:"폐막 · 대상 발표",ph:["wait"]}];
 
@@ -149,18 +163,39 @@ const LINES={join:"안녕하세요~ 2026 연말 시상식 MC 여니예요! 닉�
   lobby:"다들 모이면 호스트가 시작 버튼을 눌러 주세요~ 오늘의 주인공은 여러분이에요!",
   "food.answer":"올해 유행한 음식이에요. 먹어본 것만 전부 누르고 한 번에 제출해 주세요!",
   "food.reveal":"두구두구~ 올해의 먹잘알을 발표합니다! 1등은 1점 획득!",
-  "trend.answer":"올해 나는 얼마나 트민녀였을까요? 밈 사전을 열고, 원래 알던 밈만 양심껏 세어 주세요!",
-  "trend.reveal":"두구두구~ 올해의 트민녀를 발표합니다! 1등은 1점 획득!",
+  trend:"올해 나는 얼마나 트민녀였을까요? 밈 사전을 구경하면서 아는 밈이 나오면 마음껏 아는 척해 주세요~",
   "meme.answer":"무슨 뜻일까요? 몰라도 아는 척 써 주세요 ㅎㅎ",
   "meme.judge":"정답 공개! 틀리게 설명한 사람을 전부 골라 주세요. 여러 명 골라도 돼요.",
   "meme.reveal":"심사 결과예요~ 한 번도 안 걸린 사람만 득점!",
-  "myform.answer":"이번엔 진심 타임이에요. 다 적고 한 번에 제출해 주세요.",
-  "myshow.anon":"누가 썼을까요? 소리 내서 맞혀 보세요!",
-  "myshow.unmask":"정체 공개~ 맞힌 분은 박수 받으세요!",
+  "myform.answer":"이번엔 진심 타임이에요. 다 적고 한 번에 제출해 주세요. 묻고 싶은 질문이 있으면 제안해도 돼요!",
+  "myshow.anon":"누가 썼을까요? 소리 내서 맞혀 보세요! 다 맞혀 봤으면 아래 버튼을 눌러 주세요.",
+  "myshow.unmask":"정체 공개~ 맞힌 분은 박수 받으세요! 모두 버튼을 누르면 다음으로 넘어가요.",
+  "award.more":"준비한 부문은 여기까지예요! 더 주고 싶은 상이 있으면 제안해 주세요~",
   "award.answer":"수상자를 한 명 골라 주세요. 본인을 찍어도 돼요!",
   "award.reveal":"수상자를 발표합니다. 축하의 박수~! 수상자는 1점 획득!",
+  "manito.draw":"두근두근 마니또 시간! 내 화면에 뜬 이름은 아직 비밀이에요~ 쉿!",
+  "manito.reveal":"전체 공개! 자기 마니또에게 선물을 전달해 주세요~",
   "letter.answer":"내년 연말의 나에게 편지를 써요. 이 편지는 내 폰에만 남고 아무에게도 안 보여요.",
   end:"대상 발표! 올해도 수고 많았어요. 내년에도 여니가 기다릴게요~"};
+
+/* 코너별 여니 대사. 어워즈와 주관식은 위 목록과 같은 순서예요. 목록을 바꾸면 여기도 같이 바꿔 주세요 */
+const MEME_LINES=["무슨 뜻일까요? 몰라도 아는 척 써 주세요 ㅎㅎ","이건 좀 어려울걸요~ 자신 있게 적어 봐요!","감으로 찍어도 돼요. 뻔뻔함이 실력이에요!","이걸 맞히면 진짜 트민녀 인정이에요!"];
+const ZZAL_LINES=["이 짤, 어디서 봤더라~? 무슨 밈인지 설명해 주세요!","짤만 보고 맞히면 알고리즘의 주인공!","이 장면 기억나요? 아는 만큼 적어 봐요!"];
+const MY_LINES=["이 소비, 누구 지갑에서 나왔을까요?","어머어머~ 이 흑역사의 주인공은 누구?","훈훈하네요~ 누구의 웃음 버튼일까요?","침 고여요... 누가 먹은 걸까요?","갓생 냄새가 나요! 누구일까요?","한 단어에 1년이 담겼어요. 누구의 2026일까요?"];
+const AWARD_LINES=[["10년 뒤에도 지금 이 모습 그대로일 사람은 누구?","변치 않는 우정의 아이콘! 박수~ 수상자는 1점!"],
+  ["무인도에 딱 한 명만 데려간다면? 생존력을 믿어 봐요!","이 분만 있으면 무인도도 호캉스! 수상자는 1점!"],
+  ["읽씹 장인을 찾습니다~ 답장 제일 느린 사람은?","수상 소감은 3일 뒤에 카톡으로 온대요 ㅎㅎ 수상자는 1점!"],
+  ["지금 당장 나와! 하면 진짜 나올 사람은?","의리의 아이콘! 오늘도 나와 줘서 고마워요~ 수상자는 1점!"],
+  ["이 사람이 가자는 데는 무조건 맛있다! 누구?","다음 모임 장소는 이 분이 정하는 걸로! 수상자는 1점!"]];
+function lineFor(st,ph){const i=state().sub;
+  if(st.type==="myshow"&&ph==="anon"&&MY_LINES[i])return MY_LINES[i]+" 다 맞혀 봤으면 아래 버튼을 눌러 주세요.";
+  if(st.type==="award"&&ph!=="more"&&AWARD_LINES[i])return AWARD_LINES[i][ph==="answer"?0:1];
+  return LINES[st.type+"."+ph]||LINES[st.type]||""}
+const MOVES={draw:"peek",answer:"sway",judge:"peek",reveal:"jump",unmask:"jump",anon:"tilt"};
+function setMC(st,ph){const mv=!st||ph==="more"?"":st.type==="trend"?"tilt":st.type==="letter"?"float":st.type==="end"?"spin":st.type==="lobby"?"":MOVES[ph]||"";
+  const mood=!st?"":(ph==="reveal"||ph==="unmask"||st.type==="end")?"happy":(ph==="judge"||ph==="anon"||ph==="draw")?"wow":"";
+  const c=$("mc");if(c.className!==mv)c.className=mv;if(MOOD!==mood){MOOD=mood;drawMC(false)}}
+let MOOD="";
 
 /* ===== 3. 상태와 저장 ===== */
 const S={me:null,host:true,kv:{},foodIdx:0,foodPick:{},sel:{},letter:"",ready:false};
@@ -169,8 +204,13 @@ const BOTS=[["b1","두쫀쿠"],["b2","야르"],["b3","황치즈"],["b4","봄동�
 const SAMPLE={meme:["예시: 기분 좋을 때 내는 소리","예시: 아무 말 대잔치의 줄임말","예시: 모르겠고 일단 외치는 말","예시: 팀장님이 회식 때 쓰는 말"],
   my:["예시 답변: 건조기","예시 답변: 노래방 삑사리","예시 답변: 우리 집 고양이","예시 답변: 새벽 충동구매"]};
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const state=()=>S.kv.state||{step:0,phase:0};
-const step=()=>STEPS[Math.min(state().step,STEPS.length-1)], phase=()=>step().ph[state().phase]||step().ph[0];
+const state=()=>{const s=S.kv.state||{};return{step:s.step||0,phase:s.phase||0,sub:s.sub||0}};
+const step=()=>STEPS[Math.min(state().step,STEPS.length-1)];
+function phase(){const st=step(),s=state();if(st.type==="award"&&s.sub>=awardList().length)return "more";return st.ph[s.phase]||st.ph[0]}
+function extras(kind){kind=kind||"food";const pre="x|"+kind+"|";return Object.keys(S.kv).filter(k=>k.startsWith(pre)&&S.kv[k]&&S.kv[k].name).sort().map(k=>({id:k.slice(pre.length),name:String(S.kv[k].name),by:S.kv[k].by}))}
+function myList(){return MYQ.map((q,i)=>({q:q,get:p=>{const v=S.kv["a|my|"+p];return Array.isArray(v)?v[i]:undefined}})).concat(extras("my").map(e=>({q:e.name,by:e.by,get:p=>S.kv["a|mx"+e.id+"|"+p]})))}
+function awardList(){return AWARDS.map((q,i)=>({sid:"aw"+i,q:q})).concat(extras("aw").map(e=>({sid:"awx"+e.id,q:e.name,by:e.by})))}
+const readyKey=()=>{const s=state();return "rd"+s.step+"_"+s.sub+"_"+s.phase};
 const pids=()=>Object.keys(S.kv).filter(k=>k.startsWith("p|")).map(k=>k.slice(2)).sort();
 const nick=pid=>{const p=S.kv["p|"+pid];return p&&p.nick?String(p.nick):"?"};
 const A=(sid,pid)=>S.kv["a|"+sid+"|"+pid];
@@ -194,7 +234,7 @@ async function initRemote(){banner("연결하는 중이에요");
   sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
   S.host=new URLSearchParams(location.search).get("host")==="1";
   S.me=ls.get("ys_pid");if(!S.me){S.me="u"+Math.random().toString(36).slice(2,10);ls.set("ys_pid",S.me)}
-  S.letter=ls.get("ys_letter")||"";
+  S.letter=ls.get("ys_letter")||"";S.paper=parseInt(ls.get("ys_paper")||"0",10)||0;
   await pull();
   chan=sb.channel("party-"+ROOM)
     .on("postgres_changes",{event:"*",schema:"public",table:"party",filter:"room=eq."+ROOM},p=>{
@@ -202,36 +242,44 @@ async function initRemote(){banner("연결하는 중이에요");
     .on("broadcast",{event:"emo"},p=>fly(p.payload&&p.payload.e)).subscribe();
   setInterval(pull,4000)}
 
-function go(s,p){put("state",{step:s,phase:p},true);if(DEMO)botsAct()}
-function next(){const st=state(),cur=step();if(st.phase<cur.ph.length-1)go(st.step,st.phase+1);else if(st.step<STEPS.length-1)go(st.step+1,0)}
-function prev(){const st=state();if(st.phase>0)go(st.step,st.phase-1);else if(st.step>0)go(st.step-1,STEPS[st.step-1].ph.length-1)}
-function botsAct(){const st=step(),ph=phase(),at=JSON.stringify(state());
-  BOTS.forEach(([id],i)=>setTimeout(()=>{if(JSON.stringify(state())!==at)return;const rnd=a=>a[Math.floor(Math.random()*a.length)];
+function go(s,p,sub){put("state",{step:s,phase:p,sub:sub||0},true);if(DEMO)botsAct()}
+function lastOf(i){const st=STEPS[i];if(st.type==="award")go(i,0,awardList().length);else if(st.type==="myshow")go(i,st.ph.length-1,Math.max(0,myList().length-1));else go(i,st.ph.length-1,0)}
+function next(){const s=state(),st=step();
+  if(st.type==="award"){const n=awardList().length;if(s.sub>=n){go(s.step+1,0,0);return}if(s.phase<1)go(s.step,1,s.sub);else go(s.step,0,s.sub+1);return}
+  if(s.phase<st.ph.length-1){go(s.step,s.phase+1,s.sub);return}
+  if(st.type==="myshow"&&s.sub<myList().length-1){go(s.step,0,s.sub+1);return}
+  if(s.step<STEPS.length-1)go(s.step+1,0,0)}
+function prev(){const s=state(),st=step();
+  if(st.type==="award"&&s.sub>=awardList().length){go(s.step,1,s.sub-1);return}
+  if(s.phase>0){go(s.step,s.phase-1,s.sub);return}
+  if((st.type==="myshow"||st.type==="award")&&s.sub>0){go(s.step,st.ph.length-1,s.sub-1);return}
+  if(s.step>0)lastOf(s.step-1)}
+function botsAct(){const st=step(),ph=phase(),at=JSON.stringify(state())+ph,rk=readyKey(),dk=doneKey(st,ph);
+  BOTS.forEach(([id],i)=>setTimeout(()=>{if(JSON.stringify(state())+phase()!==at)return;const rnd=a=>a[Math.floor(Math.random()*a.length)];
     if(ph==="answer"){let v=true;
       if(st.type==="food"){v={};FOODS.forEach((f,j)=>v[j]=Math.random()<.5)}
       else if(st.type==="award")v=rnd(pids());
-      else if(st.type==="trend")v={n:Math.floor(Math.random()*(TREND_N+1))};
-      else if(st.type==="meme")v=SAMPLE.meme[i];
       else if(st.type==="myform")v=MYQ.map((q,j)=>SAMPLE.my[(i+j)%4]);
-      put("a|"+st.id+"|"+id,v)}
-    if(ph==="judge")put("a|"+st.id+"j|"+id,pids().filter(p=>p!==id&&Math.random()<.2));
+      if(!has(dk,id))put("a|"+dk+"|"+id,v)}
+    if(ph==="anon"||ph==="unmask")put("a|"+rk+"|"+id,true);
     if(ph==="reveal"||ph==="unmask")fly(rnd(EMOJIS));
   },700+i*600))}
 
-/* ===== 4. 점수: 먹잘알 1등 1점, 트민녀 1등 1점, 밈 심사 통과 1점씩, 어워즈 수상 1점씩 ===== */
+/* ===== 4. 점수: 먹잘알 1등 1점, 어워즈 수상 1점씩 ===== */
 function shown(i,needPhase){const st=state();return st.step>i||(st.step===i&&STEPS[i].ph.indexOf(needPhase)<=st.phase)}
-function foodCount(pid){const v=A("food",pid)||{};return FOODS.filter((f,j)=>v[j]).length}
-function trendN(pid){const v=A("trend",pid);return v&&typeof v.n==="number"?Math.max(0,Math.min(TREND_N,Math.round(v.n))):0}
-function trendTitle(n){const r=n/TREND_N;return r>=.8?"찐 트민녀":r>=.5?"준 트민녀":r>=.25?"트렌드 관망러":"속세를 떠난 자연인"}
+function foodCount(pid){const v=A("food",pid)||{};return FOODS.filter((f,j)=>v[j]).length+extras().filter(e=>A("fx"+e.id,pid)==="y").length}
+function foodTotal(){return FOODS.length+extras().length}
+function foodDone(pid){return has("food",pid)&&extras().every(e=>has("fx"+e.id,pid))}
+function myDone(pid){return has("my",pid)&&extras("my").every(e=>has("mx"+e.id,pid))}
+function isDone(st,ph,pid){return st.type==="food"&&ph==="answer"?foodDone(pid):st.type==="myform"?myDone(pid):has(doneKey(st,ph),pid)}
+function doneCount(st,ph){return pids().filter(p=>isDone(st,ph,p)).length}
 function picksOn(sid,pid){return pids().filter(p=>p!==pid&&Array.isArray(A(sid+"j",p))&&A(sid+"j",p).includes(pid)).length}
 function awardTally(sid){const t=pids().map(p=>({pid:p,n:ansOf(sid).filter(a=>a.v===p).length})).sort((a,b)=>b.n-a.n);
   const top=t.length?t[0].n:0;return{t,winners:top>0?t.filter(x=>x.n===top).map(x=>x.pid):[]}}
-function scores(){const sc={};pids().forEach(p=>sc[p]=0);
+function scores(){const sc={},s=state(),ai=STEPS.findIndex(x=>x.type==="award");pids().forEach(p=>sc[p]=0);
   STEPS.forEach((st,i)=>{
-    if(st.type==="food"&&shown(i,"reveal")){const a=ansOf("food");if(a.length){const top=Math.max(...a.map(x=>foodCount(x.pid)));a.forEach(x=>{if(foodCount(x.pid)===top)sc[x.pid]++})}}
-    if(st.type==="trend"&&shown(i,"reveal")){const a=ansOf("trend");if(a.length){const top=Math.max(...a.map(x=>trendN(x.pid)));a.forEach(x=>{if(trendN(x.pid)===top)sc[x.pid]++})}}
-    if(st.type==="meme"&&shown(i,"reveal"))ansOf(st.id).forEach(x=>{if(picksOn(st.id,x.pid)<=PASS_MAX_PICKS)sc[x.pid]++});
-    if(st.type==="award"&&shown(i,"reveal"))awardTally(st.id).winners.forEach(p=>{if(p in sc)sc[p]++})});
+    if(st.type==="food"&&shown(i,"reveal")){const a=ansOf("food");if(a.length){const top=Math.max(...a.map(x=>foodCount(x.pid)));a.forEach(x=>{if(foodCount(x.pid)===top)sc[x.pid]++})}}});
+  awardList().forEach((a,idx)=>{if(s.step>ai||(s.step===ai&&(s.sub>idx||(s.sub===idx&&s.phase>=1))))awardTally(a.sid).winners.forEach(p=>{if(p in sc)sc[p]++})});
   return pids().map(p=>({pid:p,n:sc[p]})).sort((a,b)=>b.n-a.n)}
 
 /* ===== 5. 그리기: 사람이 쓴 글은 전부 textContent로만 넣어요 ===== */
@@ -245,27 +293,29 @@ function say(t){if(t===lastLine)return;lastLine=t;clearInterval(typer);const o=$
 function fly(e){if(!EMOJIS.includes(e))return;const f=el("div","fly",e);f.style.left=(10+Math.random()*75)+"%";document.body.appendChild(f);setTimeout(()=>f.remove(),1900)}
 function react(e){fly(e);if(chan)chan.send({type:"broadcast",event:"emo",payload:{e:e}})}
 
-function doneKey(st,ph){return ph==="judge"?st.id+"j":st.id}
+function doneKey(st,ph){if(st.type==="award"){const a=awardList()[state().sub];return a?a.sid:"none"}return ph==="judge"?st.id+"j":st.id}
 let lastView="",lastStep="",lastSig="";
 function render(force){
   if(!DEMO&&!S.ready)return;
-  if(!joined()){$("round").textContent="입장 대기 중";say(LINES.join);$("foot").textContent="";
+  if(!joined()){$("round").textContent="입장 대기 중";say(LINES.join);setMC(null);$("foot").textContent="";
     if(lastView!=="join"){lastView="join";vJoin($("main"))}return}
   const st=step(),ph=phase(),sk=JSON.stringify(state());
-  if(sk!==lastStep){lastStep=sk;S.foodIdx=0;S.foodPick={};S.sel={};force=true}
-  const mine=has(doneKey(st,ph),S.me),view=sk+"|"+mine,sig=JSON.stringify(S.kv);
-  $("round").textContent=st.round;
-  say(LINES[st.type+"."+ph]||LINES[st.type]||"");
-  renderFoot();
+  if(sk!==lastStep){lastStep=sk;S.foodIdx=0;S.foodPick={};S.sel={};S.force=false;S.skipArm=false;S.sugOpen=false;S.redraw=false;force=true}
+  if(S.host&&(ph==="anon"||ph==="unmask")&&pids().length&&pids().every(p=>has(readyKey(),p))&&S.advFrom!==sk){S.advFrom=sk;next();return}
+  const mine=has(doneKey(st,ph),S.me),view=sk+"|"+ph+"|"+mine+"|"+has(readyKey(),S.me)+"|"+extras().length+"."+extras("my").length+"."+extras("aw").length,sig=JSON.stringify(S.kv);
+  const sl=st.type==="myshow"?myList().length:st.type==="award"?awardList().length:0;
+  $("round").textContent=ph==="more"?"4부 · 어워즈 추가 제안":sl?st.round+" "+(state().sub+1)+"/"+sl:st.round;
+  say(lineFor(st,ph));setMC(st,ph);
+  renderFoot();pendingModal();
   if(!force&&view===lastView&&(ph==="answer"||ph==="judge")){const c=$("count");if(c)fillCount(c);lastSig=sig;return}
   if(!force&&view===lastView&&sig===lastSig)return;
   lastView=view;lastSig=sig;
   const m=$("main");m.textContent="";
-  ({lobby:vLobby,food:vFood,trend:vTrend,meme:vMeme,myform:vMyForm,myshow:vMyShow,award:vAward,letter:vLetter,end:vEnd})[st.type](m,st,ph,mine);
-  if(ph!=="answer"&&ph!=="judge"&&st.type!=="lobby"){const r=el("div","emos");EMOJIS.forEach(e=>{const b=el("button","emo",e);b.type="button";b.setAttribute("aria-label",e+" 리액션 보내기");b.onclick=()=>react(e);r.appendChild(b)});m.appendChild(r)}
+  ({lobby:vLobby,food:vFood,trend:vTrend,meme:vMeme,manito:vManito,myform:vMyForm,myshow:vMyShow,award:vAward,letter:vLetter,end:vEnd})[st.type](m,st,ph,mine);
+  if(ph!=="answer"&&ph!=="judge"&&ph!=="more"&&st.type!=="lobby"){const r=el("div","emos");EMOJIS.forEach(e=>{const b=el("button","emo",e);b.type="button";b.setAttribute("aria-label",e+" 리액션 보내기");b.onclick=()=>react(e);r.appendChild(b)});m.appendChild(r)}
 }
-function fillCount(box){box.textContent="";const sid=doneKey(step(),phase());
-  pids().forEach(p=>box.appendChild(el("span","chip"+(has(sid,p)?" done":"")+(p===S.me?" me":""),nick(p))))}
+function fillCount(box){box.textContent="";const st=step(),ph=phase();
+  pids().forEach(p=>box.appendChild(el("span","chip"+(isDone(st,ph,p)?" done":"")+(p===S.me?" me":""),nick(p))))}
 function countCard(m,label){const c=el("div","card");c.appendChild(el("p","hint",label));const b=el("div","chips");b.id="count";fillCount(b);c.appendChild(b);m.appendChild(c)}
 function rankRow(name,frac,right,top){const row=el("div","rank");row.appendChild(el("span",top?"crown":"",(top?"👑 ":"")+name));
   const bar=el("div","bar"),f=el("i");f.style.width=Math.round(frac*100)+"%";bar.appendChild(f);row.appendChild(bar);row.appendChild(el("span","n",right));return row}
@@ -290,35 +340,55 @@ function vLobby(m){const c=el("div","card");c.appendChild(el("h2","","입장한 
   if(S.host&&!DEMO){const w=el("button","btn ghost",wipeArmed?"한 번 더 누르면 입장과 답변이 전부 지워져요":"지난 기록 지우고 새로 시작");
     w.onclick=()=>{if(!wipeArmed){wipeArmed=true;render(true);return}wipeArmed=false;sb.from("party").delete().eq("room",ROOM).then(()=>{S.kv={};pull()})};m.appendChild(w)}}
 
+const SUG={food:{t:"빠진 유행 음식이 있나요?",d:"목록에 없는 올해 유행 음식이 떠오르면 추가해 주세요. 추가하면 모두의 화면에 먹어봤는지 묻는 창이 떠요.",b:"유행 음식 제안하기",p:"음식 이름 (16자까지)",n:16,go:"모두에게 물어보기",base:()=>FOODS},
+  my:{t:"묻고 싶은 질문이 있나요?",d:"질문을 추가하면 모두가 답하게 돼요. 답변은 누가 썼게에서 같이 공개돼요.",b:"질문 제안하기",p:"질문 (30자까지)",n:30,go:"모두에게 물어보기",base:()=>MYQ},
+  aw:{t:"주고 싶은 상이 더 있나요?",d:"부문을 제안하면 모두가 바로 그 투표에 참여해요.",b:"부문 제안하기",p:"예: 올해 제일 많이 웃긴 사람",n:24,go:"이 부문으로 투표 시작",base:()=>AWARDS}};
+function suggestCard(m,kind){kind=kind||"food";const g=SUG[kind],c=el("div","card");c.appendChild(el("h2","",g.t));c.appendChild(el("p","hint",g.d));
+  if(S.sugOpen!==kind){const b=el("button","btn ghost",g.b);b.onclick=()=>{S.sugOpen=kind;render(true);const t=$("sugBox");if(t)t.focus()};c.appendChild(b);m.appendChild(c);return}
+  const t=el("input","field");t.id="sugBox";t.maxLength=g.n;t.placeholder=g.p;t.autocomplete="off";t.value=S.sugText||"";t.oninput=()=>S.sugText=t.value;c.appendChild(t);
+  const b=el("button","btn",g.go);b.style.marginTop="10px";
+  b.onclick=()=>{const v=(S.sugText||"").trim().slice(0,g.n),sq=x=>x.replace(/\s/g,"");if(!v){t.focus();return}
+    if(g.base().concat(extras(kind).map(e=>e.name)).some(n=>sq(n)===sq(v))){t.value="";S.sugText="";t.placeholder="이미 목록에 있어요";return}
+    if(extras(kind).length>=10){t.value="";S.sugText="";t.placeholder="추가는 10개까지예요";return}
+    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);S.sugText="";S.sugOpen=false;put("x|"+kind+"|"+id,{name:v,by:S.me},true);
+    if(DEMO&&kind==="food")BOTS.forEach(([bid],k)=>setTimeout(()=>put("a|fx"+id+"|"+bid,Math.random()<.5?"y":"n"),600+k*400));
+    if(DEMO&&kind==="my")BOTS.forEach(([bid],k)=>setTimeout(()=>put("a|mx"+id+"|"+bid,SAMPLE.my[k%4]),600+k*400));
+    if(DEMO&&kind==="aw")botsAct()};
+  c.appendChild(b);m.appendChild(c)}
+function pendingModal(){let box=$("modal");const st=step();let e=null,kind="";
+  if(joined()&&st.type==="food"){e=extras("food").find(x=>!has("fx"+x.id,S.me));kind="food"}
+  else if(joined()&&st.type==="myform"&&has("my",S.me)){e=extras("my").find(x=>!has("mx"+x.id,S.me));kind="my"}
+  if(!e){if(box)box.remove();return}
+  if(box&&box.dataset.id===e.id)return;if(box)box.remove();
+  box=el("div","modal");box.id="modal";box.dataset.id=e.id;box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
+  const c=el("div","card"),who=(e.by===S.me?"내가":nick(e.by)+" 님이")+" 추가했어요.";
+  if(kind==="food"){c.appendChild(el("h2","","새 유행 음식 등장!"));c.appendChild(el("p","hint",who+" 올해 먹어봤나요?"));c.appendChild(el("div","food",e.name));
+    const two=el("div","two"),y=el("button","btn","먹어봤다 😋"),n=el("button","btn pink","안 먹어봤다 🙅");
+    y.onclick=()=>put("a|fx"+e.id+"|"+S.me,"y",true);n.onclick=()=>put("a|fx"+e.id+"|"+S.me,"n",true);two.append(y,n);c.appendChild(two)}
+  else{c.appendChild(el("h2","","새 질문 등장!"));c.appendChild(el("p","hint",who+" 모두 답해 주세요."));c.appendChild(el("div","q",e.name));
+    const t=el("input","field");t.id="mxBox";t.maxLength=60;t.autocomplete="off";c.appendChild(t);
+    const b=el("button","btn","답변 제출하기");b.onclick=()=>{const v=t.value.trim();if(!v){t.focus();return}put("a|mx"+e.id+"|"+S.me,v,true)};c.appendChild(b)}
+  box.appendChild(c);document.body.appendChild(box)}
 function vFood(m,st,ph,mine){
   if(ph==="answer"&&!mine){const c=el("div","card");c.appendChild(el("h2","","올해 먹어본 것만 전부 눌러 주세요"));
     const g=el("div","two");FOODS.forEach((f,j)=>{const b=el("button","pick"+(S.foodPick[j]?" on":""),(S.foodPick[j]?"✔ ":"")+f);b.type="button";
       b.setAttribute("aria-pressed",S.foodPick[j]?"true":"false");b.onclick=()=>{S.foodPick[j]=!S.foodPick[j];render(true)};g.appendChild(b)});
     c.appendChild(g);m.appendChild(c);const n=FOODS.filter((f,j)=>S.foodPick[j]).length,s=el("button","btn",n+"개 먹어봤어요 · 제출하기");
-    s.onclick=()=>{const v={};FOODS.forEach((f,j)=>v[j]=!!S.foodPick[j]);put("a|food|"+S.me,v,true)};m.appendChild(s);return}
-  if(ph==="answer"){countCard(m,"다 골랐어요! 다른 사람을 기다리는 중");return}
-  const rows=ansOf("food").map(a=>({pid:a.pid,n:foodCount(a.pid)})).sort((a,b)=>b.n-a.n),top=rows.length?rows[0].n:0;
+    s.onclick=()=>{const v={};FOODS.forEach((f,j)=>v[j]=!!S.foodPick[j]);put("a|food|"+S.me,v,true)};m.appendChild(s);suggestCard(m);return}
+  if(ph==="answer"){countCard(m,"제출 완료! 모두 제출하면 다 같이 결과로 넘어가요");suggestCard(m);return}
+  const rows=ansOf("food").map(a=>({pid:a.pid,n:foodCount(a.pid)})).sort((a,b)=>b.n-a.n),top=rows.length?rows[0].n:0,tot=foodTotal();
   const c=el("div","card");c.appendChild(el("h2","","올해의 먹잘알 랭킹"));const l=el("div","list");
-  rows.forEach(r=>l.appendChild(rankRow(nick(r.pid),r.n/FOODS.length,r.n+"/"+FOODS.length,r.n===top)));
+  rows.forEach(r=>l.appendChild(rankRow(nick(r.pid),r.n/tot,r.n+"/"+tot,r.n===top)));
   c.appendChild(l);m.appendChild(c);
   const c2=el("div","card");c2.appendChild(el("h2","","음식별 먹어본 사람"));const ch=el("div","chips");
   FOODS.forEach((f,j)=>{const n=ansOf("food").filter(a=>a.v&&a.v[j]).length;ch.appendChild(el("span","chip"+(n===0?"":" done"),f+" "+n+"명"))});
-  c2.appendChild(ch);c2.appendChild(el("p","hint","아무도 안 먹어본 음식은 오늘 같이 시켜 볼까요?"));m.appendChild(c2)}
+  extras().forEach(e=>{const n=pids().filter(p=>A("fx"+e.id,p)==="y").length;ch.appendChild(el("span","chip"+(n===0?"":" done"),"＋"+e.name+" "+n+"명"))});
+  c2.appendChild(ch);c2.appendChild(el("p","hint","아무도 안 먹어본 음식은 오늘 같이 시켜 볼까요? ＋는 친구가 추가한 음식이에요."));m.appendChild(c2);suggestCard(m)}
 
-function vTrend(m,st,ph,mine){
-  if(ph==="answer"&&!mine){const c=el("div","card");c.appendChild(el("h2","","트민녀 테스트"));
-    c.appendChild(el("p","","1. 아래 버튼으로 밈 사전을 열어요."));
-    c.appendChild(el("p","","2. 위에서부터 "+TREND_N+"개를 보면서, 원래 알던 밈만 세어요."));
-    c.appendChild(el("p","","3. 돌아와서 개수를 적고 제출해요."));
-    const a=el("a","btn pink","밈 사전 열기 ↗");a.href=TREND_URL;a.target="_blank";a.rel="noopener";a.style.textAlign="center";a.style.textDecoration="none";c.appendChild(a);m.appendChild(c);
-    const c2=el("div","card"),lb=el("label","lab","내가 알던 밈 개수 (0~"+TREND_N+")");lb.htmlFor="trendN";
-    const t=el("input","field");t.id="trendN";t.type="number";t.min=0;t.max=TREND_N;t.inputMode="numeric";c2.append(lb,t);m.appendChild(c2);
-    const b=el("button","btn","제출하기");b.onclick=()=>{const n=parseInt(t.value,10);if(isNaN(n)||n<0||n>TREND_N){t.focus();return}put("a|trend|"+S.me,{n:n},true)};m.appendChild(b);return}
-  if(ph==="answer"){countCard(m,"제출 완료! 다른 사람을 기다리는 중");return}
-  const rows=ansOf("trend").map(a=>({pid:a.pid,n:trendN(a.pid)})).sort((a,b)=>b.n-a.n),top=rows.length?rows[0].n:0;
-  const c=el("div","card");c.appendChild(el("h2","","올해의 트민녀 랭킹"));const l=el("div","list");
-  rows.forEach(r=>{l.appendChild(rankRow(nick(r.pid),r.n/TREND_N,r.n+"/"+TREND_N,r.n===top));l.appendChild(el("p","hint","→ "+trendTitle(r.n)))});
-  c.appendChild(l);m.appendChild(c)}
+function vTrend(m){const c=el("div","card");c.appendChild(el("h2","","올해의 밈 구경 시간"));
+  c.appendChild(el("p","","밈 사전을 열고 올해 유행한 밈을 같이 구경해요. 점수는 없어요. 몇 개나 알고 있었는지 확인하면서 수다 떠는 시간이에요."));
+  const a=el("a","btn pink","밈 사전 열기 ↗");a.href=TREND_URL;a.target="_blank";a.rel="noopener";a.style.textAlign="center";a.style.textDecoration="none";c.appendChild(a);
+  c.appendChild(el("p","hint","다 봤으면 이 화면으로 돌아와 주세요. 호스트가 다음 코너로 넘겨요."));m.appendChild(c)}
 
 function vMeme(m,st,ph,mine){
   qCard(m,st);
@@ -341,46 +411,103 @@ function scoreCard(m,title){const sc=scores(),top=sc.length?sc[0].n:0,c=el("div"
   sc.forEach(s=>l.appendChild(rankRow(nick(s.pid),top?s.n/top:0,s.n+"점",top>0&&s.n===top)));c.appendChild(l);m.appendChild(c)}
 
 function vMyForm(m,st,ph,mine){
-  if(mine){countCard(m,"제출 완료! 다른 사람을 기다리는 중");return}
+  if(mine){countCard(m,"제출 완료! 모두 제출하면 다 같이 넘어가요");suggestCard(m,"my");return}
   const c=el("div","card");c.appendChild(el("h2","","나의 2026 돌아보기"));
-  MYQ.forEach((q,i)=>{const lb=el("label","lab",(i+1)+". "+q);lb.htmlFor="my"+i;const t=el("input","field");t.id="my"+i;t.maxLength=60;t.autocomplete="off";c.append(lb,t)});
+  MYQ.forEach((q,i)=>{const lb=el("label","lab",(i+1)+". "+q);lb.htmlFor="my"+i;const t=el("input","field");t.id="my"+i;t.maxLength=60;t.autocomplete="off";
+    t.value=(S.myDraft&&S.myDraft[i])||"";t.oninput=()=>{S.myDraft=S.myDraft||{};S.myDraft[i]=t.value};c.append(lb,t)});
+  if(extras("my").length)c.appendChild(el("p","hint","친구가 추가한 질문 "+extras("my").length+"개는 제출한 뒤에 이어서 물어봐요."));
   m.appendChild(c);const b=el("button","btn","한 번에 제출하기");
-  b.onclick=()=>{const v=MYQ.map((q,i)=>$("my"+i).value.trim());const e=v.findIndex(x=>!x);if(e>=0){$("my"+e).focus();return}put("a|my|"+S.me,v,true)};m.appendChild(b)}
-function vMyShow(m,st,ph){qCard(m,st);const l=el("div","list");
-  ansOf("my").filter(a=>Array.isArray(a.v)&&a.v[st.i]).sort((a,b)=>hash(st.id+a.pid)-hash(st.id+b.pid)).forEach(a=>{
-    const card=el("div","ans",String(a.v[st.i]));card.appendChild(el("span","who",ph==="anon"?"??? 누구일까":nick(a.pid)));l.appendChild(card)});
+  b.onclick=()=>{const v=MYQ.map((q,i)=>$("my"+i).value.trim());const e=v.findIndex(x=>!x);if(e>=0){$("my"+e).focus();return}put("a|my|"+S.me,v,true)};m.appendChild(b);suggestCard(m,"my")}
+function vMyShow(m,st,ph){const sub=state().sub,item=myList()[sub];if(!item)return;qCard(m,{q:item.q});
+  if(item.by)m.appendChild(el("p","hint",nick(item.by)+" 님이 추가한 질문이에요"));const l=el("div","list");
+  pids().filter(p=>item.get(p)).sort((a,b)=>hash("ms"+sub+a)-hash("ms"+sub+b)).forEach(p=>{
+    const card=el("div","ans",String(item.get(p)));card.appendChild(el("span","who",ph==="anon"?"??? 누구일까":nick(p)));l.appendChild(card)});
   m.appendChild(l)}
 
 function vAward(m,st,ph){
-  qCard(m,st);
-  if(ph==="answer"){const g=el("div","two"),cur=A(st.id,S.me);
-    pids().forEach(p=>{const b=el("button","pick"+(cur===p?" on":""),nick(p));b.type="button";b.onclick=()=>put("a|"+st.id+"|"+S.me,p,true);g.appendChild(b)});
+  if(ph==="more"){const c=el("div","card");c.appendChild(el("h2","","준비한 부문은 여기까지예요"));
+    c.appendChild(el("p","","주고 싶은 상이 더 있으면 아래에서 제안해 주세요. 제안하면 모두가 바로 그 투표에 참여해요. 없으면 호스트가 다음 코너로 넘겨요."));m.appendChild(c);
+    suggestCard(m,"aw");scoreCard(m,"지금까지 점수");return}
+  const item=awardList()[state().sub],sid=item.sid;qCard(m,{q:item.q});
+  if(item.by)m.appendChild(el("p","hint",nick(item.by)+" 님이 제안한 부문이에요"));
+  if(ph==="answer"){const g=el("div","two"),cur=A(sid,S.me);
+    pids().forEach(p=>{const b=el("button","pick"+(cur===p?" on":""),nick(p));b.type="button";b.onclick=()=>put("a|"+sid+"|"+S.me,p,true);g.appendChild(b)});
     m.appendChild(g);countCard(m,"투표 현황 · 공개 전까지 바꿀 수 있어요");return}
-  const r=awardTally(st.id),c=el("div","card");c.appendChild(el("h2","","🏆 "+(r.winners.map(nick).join(", ")||"수상자 없음")));
+  const r=awardTally(sid),c=el("div","card");c.appendChild(el("h2","","🏆 "+(r.winners.map(nick).join(", ")||"수상자 없음")));
   const l=el("div","list");r.t.forEach(t=>l.appendChild(rankRow(nick(t.pid),t.n/Math.max(1,pids().length),t.n+"표",r.winners.includes(t.pid))));
   c.appendChild(l);m.appendChild(c)}
 
+function manitoPairs(){const o=S.kv.manito&&Array.isArray(S.kv.manito.order)?S.kv.manito.order:[];return o.map((p,i)=>[p,o[(i+1)%o.length]])}
+function drawManito(){const o=pids().slice();for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}put("manito",{order:o},true)}
+function vManito(m,st,ph){const pairs=manitoPairs(),c=el("div","card");
+  if(!pairs.length){c.appendChild(el("h2","","마니또 뽑기"));c.appendChild(el("p","","누가 누구에게 선물을 줄지 무작위로 정해요. 자기 자신은 절대 안 나와요."));m.appendChild(c);
+    if(S.host){const b=el("button","btn","마니또 뽑기");b.disabled=pids().length<2;b.onclick=drawManito;m.appendChild(b)}else m.appendChild(el("p","hint","호스트가 뽑기 버튼을 누르면 내 화면에 이름이 떠요."));return}
+  if(ph==="draw"){const mine=pairs.find(p=>p[0]===S.me);c.appendChild(el("h2","","내가 선물을 줄 사람"));
+    c.appendChild(el("div","food",mine?nick(mine[1]):"이번 뽑기 뒤에 입장했어요"));c.appendChild(el("p","hint","전체 공개 전까지는 비밀이에요. 화면을 가려 주세요!"));m.appendChild(c);
+    if(S.host){const b=el("button","btn ghost",S.redraw?"한 번 더 누르면 전부 다시 뽑아요":"다시 뽑기");b.onclick=()=>{if(S.redraw){S.redraw=false;drawManito()}else{S.redraw=true;render(true)}};m.appendChild(b)}return}
+  c.appendChild(el("h2","","마니또 전체 공개"));const l=el("div","list");
+  pairs.forEach(p=>{const a=el("div","ans",nick(p[0])+"  →  "+nick(p[1]));a.appendChild(el("span","who","선물 전달!"));l.appendChild(a)});c.appendChild(l);m.appendChild(c)}
 function copyBtn(label,getText,doneLabel){const b=el("button","btn",label);
   b.onclick=()=>{navigator.clipboard.writeText(getText()).then(()=>b.textContent=doneLabel,()=>b.textContent="복사가 막혔어요. 글을 길게 눌러 직접 복사해 주세요")};return b}
+/* 편지지: 전부 이 페이지가 직접 그리는 그림이에요. 이름과 색을 바꾸거나 줄을 추가해도 돼요 */
+const PAPERS=[{n:"크림 노트",bg:"#fff4dc",ink:"#3a2a2a",acc:"#e8476a",pan:"rgba(255,255,255,.55)"},
+  {n:"밤하늘",bg:"#1b1230",ink:"#fff4dc",acc:"#ffcf4a",pan:"rgba(0,0,0,.28)"},
+  {n:"딸기 체크",bg:"#ffe3ea",ink:"#5a2336",acc:"#e8476a",pan:"rgba(255,255,255,.8)"},
+  {n:"눈 오는 날",bg:"#dff1ff",ink:"#22406a",acc:"#3f7fc4",pan:"rgba(255,255,255,.7)"},
+  {n:"시상식",bg:"#8f2039",ink:"#3a2a2a",acc:"#c2334d",pan:"rgba(255,244,220,.95)"}];
+function wrapText(x,text,maxW){const out=[];String(text).split("\n").forEach(par=>{let line="";for(const ch of par){if(x.measureText(line+ch).width>maxW&&line){out.push(line);line=ch}else line+=ch}out.push(line)});return out}
+function drawLetter(cv){const W=1080,H=1350,x=cv.getContext("2d"),pi=S.paper||0,P=PAPERS[pi]||PAPERS[0];cv.width=W;cv.height=H;
+  let seed=7+pi;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  x.fillStyle=P.bg;x.fillRect(0,0,W,H);
+  if(pi===0){x.fillStyle="rgba(232,71,106,.18)";for(let y=0;y<H;y+=48)x.fillRect(0,y,W,4);x.fillStyle="rgba(63,127,196,.25)";x.fillRect(40,0,6,H)}
+  if(pi===1){for(let i=0;i<160;i++){x.fillStyle=i%3?"#ffcf4a":"#ff9db0";const s=rnd()<.2?10:5;x.fillRect(Math.floor(rnd()*W/5)*5,Math.floor(rnd()*H/5)*5,s,s)}}
+  if(pi===2){x.fillStyle="rgba(232,71,106,.22)";for(let i=0;i<W;i+=120)x.fillRect(i,0,60,H);for(let j=0;j<H;j+=120)x.fillRect(0,j,W,60)}
+  if(pi===3){x.fillStyle="#ffffff";for(let i=0;i<140;i++){const s=rnd()<.3?14:8;x.fillRect(Math.floor(rnd()*W/6)*6,Math.floor(rnd()*H/6)*6,s,s)}for(let i=0;i<W;i+=60)x.fillRect(i,H-40-Math.round(Math.sin(i/170)*18+18),60,90)}
+  if(pi===4){for(let i=0;i<W;i+=60){x.fillStyle=i%120?"#c2334d":"#8f2039";x.fillRect(i,0,60,H)}x.fillStyle="#ffcf4a";for(let i=10;i<W;i+=36)x.fillRect(i,28,16,16),x.fillRect(i,H-44,16,16)}
+  const pad=64;x.fillStyle=P.pan;x.fillRect(pad,pad,W-pad*2,H-pad*2);x.strokeStyle=P.acc;x.lineWidth=8;x.strokeRect(pad,pad,W-pad*2,H-pad*2);
+  const ff='"Galmuri11","Apple SD Gothic Neo","Malgun Gothic",sans-serif';x.textBaseline="top";
+  x.fillStyle=P.acc;x.font="56px "+ff;x.textAlign="center";x.fillText("2027년의 나에게",W/2,pad+44);
+  let top=pad+150;
+  if(S.photo){const s=340,px=(W-s)/2;x.fillStyle="#ffffff";x.fillRect(px-14,top-14,s+28,s+70);const im=S.photo,r=Math.min(im.width,im.height);
+    x.drawImage(im,(im.width-r)/2,(im.height-r)/2,r,r,px,top,s,s);top+=s+90}
+  const bw=W-pad*2-96,bot=H-pad-190;x.textAlign="left";x.fillStyle=P.ink;let fs=46,lines=[];
+  for(const f of [46,42,38,34,30,26,22,19]){fs=f;x.font=f+"px "+ff;lines=wrapText(x,S.letter||"",bw);if(lines.length*f*1.6<=bot-top)break}
+  lines.forEach((ln,i)=>{const y=top+i*fs*1.6;if(y+fs<=bot+fs)x.fillText(ln,pad+48,y)});
+  x.font="30px "+ff;x.textAlign="right";x.fillStyle=P.acc;x.fillText("2026년 12월, "+nick(S.me)+" 씀",W-pad-48,H-pad-70);
+  const sc=7,ox=pad+40,oy=H-pad-20-20*sc;SPRITE.forEach((row,yy)=>[...row].forEach((ch,xx)=>{if(ch===".")return;x.fillStyle=PAL[ch];x.fillRect(ox+xx*sc,oy+yy*sc,sc,sc)}))}
+function refreshLetter(){const im=$("letterImg"),a=$("letterSave");if(!im)return;const go=()=>{const im2=$("letterImg");if(!im2)return;const cv=document.createElement("canvas");
+    try{drawLetter(cv);const u=cv.toDataURL("image/png");im2.src=u;if($("letterSave"))$("letterSave").href=u}catch(e){im2.alt="이미지를 만들지 못했어요. 글 복사를 이용해 주세요."}};
+  if(document.fonts&&document.fonts.load)document.fonts.load('40px "Galmuri11"').then(go,go);else go()}
 function vLetter(m,st,ph,mine){
   if(!mine){const c=el("div","card");c.appendChild(el("h2","","2027년 연말의 나에게"));
-    c.appendChild(el("p","hint","내년 이맘때 받아 볼 편지예요. 이 폰에만 저장되고 친구들에게는 안 보여요."));
-    const t=el("textarea","field letter");t.id="letterBox";t.maxLength=1000;t.placeholder="안녕, 1년 뒤의 나야...";t.value=S.letter;
+    c.appendChild(el("p","hint","내년 이맘때 받아 볼 편지예요. 이 폰에만 저장되고 친구들에게는 안 보여요. 다 쓰면 예쁜 편지지에 담아 드려요."));
+    const t=el("textarea","field letter");t.id="letterBox";t.maxLength=600;t.placeholder="안녕, 1년 뒤의 나야...";t.value=S.letter;
     t.oninput=()=>{S.letter=t.value;ls.set("ys_letter",S.letter)};c.appendChild(t);m.appendChild(c);
     const b=el("button","btn","편지 다 썼어요");b.onclick=()=>{if(!S.letter.trim()){t.focus();return}put("a|letter|"+S.me,true,true)};m.appendChild(b);return}
-  const c=el("div","card");c.appendChild(el("h2","","편지 완성!"));c.appendChild(el("div","ans",S.letter||"(편지가 비어 있어요)"));
-  c.appendChild(el("p","hint","복사한 뒤 카카오톡 나와의 채팅에 붙여 넣고, 예약 메시지로 내년 12월에 보내 주세요."));m.appendChild(c);
-  m.appendChild(copyBtn("편지 복사하기",()=>"[2026년의 내가 보내는 편지]\n"+S.letter,"복사했어요! 카톡 예약 메시지에 붙여 넣기"));
+  const c=el("div","card");c.appendChild(el("h2","","편지 완성!"));
+  const im=el("img");im.id="letterImg";im.alt="편지지에 담긴 내 편지";im.style.cssText="display:block;width:100%;border:3px solid var(--ink)";c.appendChild(im);
+  c.appendChild(el("p","hint","편지지 고르기"));const g=el("div","chips");
+  PAPERS.forEach((p,i)=>{const b=el("button","pick"+((S.paper||0)===i?" on":""),p.n);b.type="button";b.style.padding="6px 10px";b.style.fontSize="14px";
+    b.onclick=()=>{S.paper=i;ls.set("ys_paper",String(i));render(true)};g.appendChild(b)});c.appendChild(g);
+  const lab=el("label","btn ghost",S.photo?"사진 바꾸기":"사진 넣기 (선택)");lab.style.marginTop="12px";lab.style.textAlign="center";
+  const fi=el("input");fi.type="file";fi.accept="image/*";fi.id="letterPhoto";fi.style.display="none";
+  fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const i2=new Image();i2.onload=()=>{S.photo=i2;render(true)};i2.src=rd.result};rd.readAsDataURL(f)};
+  lab.appendChild(fi);c.appendChild(lab);
+  if(S.photo){const rm=el("button","skip","사진 빼기");rm.type="button";rm.onclick=()=>{S.photo=null;render(true)};c.appendChild(rm)}
+  c.appendChild(el("p","hint","사진은 이 폰 안에서만 쓰이고 어디에도 올라가지 않아요."));m.appendChild(c);
+  const a=el("a","btn","편지 이미지 저장하기");a.id="letterSave";a.download="2027년의-나에게.png";a.style.textAlign="center";a.style.textDecoration="none";m.appendChild(a);
+  m.appendChild(el("p","hint","저장 버튼이 안 되면 위 편지 이미지를 길게 눌러 저장해 주세요. 카카오톡 나와의 채팅 예약 메시지에는 아래 버튼으로 글을 복사해 붙여 넣으면 돼요."));
+  m.appendChild(copyBtn("편지 글 복사하기",()=>"[2026년의 내가 보내는 편지]\n"+S.letter,"복사했어요! 카톡 예약 메시지에 붙여 넣기"));
   const e=el("button","btn ghost","편지 고치기");e.onclick=()=>put("a|letter|"+S.me,false,true);m.appendChild(e);
-  countCard(m,"편지 쓴 사람")}
+  countCard(m,"편지 쓴 사람");refreshLetter()}
 
 function memoir(){const out=["2026 연말 시상식 회고록",""],sc=scores();
   out.push("[최종 순위]");sc.forEach((s,i)=>out.push((i+1)+"위 "+nick(s.pid)+" "+s.n+"점"));out.push("");
-  if(ansOf("food").length){out.push("[올해의 먹잘알]");ansOf("food").forEach(x=>out.push("- "+nick(x.pid)+": "+foodCount(x.pid)+"/"+FOODS.length));out.push("")}
-  if(ansOf("trend").length){out.push("[올해의 트민녀]");ansOf("trend").forEach(x=>out.push("- "+nick(x.pid)+": "+trendN(x.pid)+"/"+TREND_N+" "+trendTitle(trendN(x.pid))));out.push("")}
+  if(ansOf("food").length){out.push("[올해의 먹잘알]");ansOf("food").forEach(x=>out.push("- "+nick(x.pid)+": "+foodCount(x.pid)+"/"+foodTotal()));out.push("")}
   MEMES.forEach((mm,i)=>{const a=ansOf("meme"+i);if(!a.length)return;out.push("[밈 해석: "+(mm.img?mm.answer.split(".")[0]:mm.q)+"]");a.forEach(x=>out.push("- "+nick(x.pid)+": "+x.v));out.push("")});
-  MYQ.forEach((q,i)=>{const a=ansOf("my").filter(x=>Array.isArray(x.v));if(!a.length)return;out.push("["+q+"]");a.forEach(x=>out.push("- "+nick(x.pid)+": "+x.v[i]));out.push("")});
-  AWARDS.forEach((q,i)=>{const w=awardTally("aw"+i).winners;if(w.length)out.push("["+q+"] "+w.map(nick).join(", "))});return out}
+  myList().forEach(it=>{const a=pids().filter(p=>it.get(p));if(!a.length)return;out.push("["+it.q+"]");a.forEach(p=>out.push("- "+nick(p)+": "+it.get(p)));out.push("")});
+  awardList().forEach(a=>{const w=awardTally(a.sid).winners;if(w.length)out.push("["+a.q+"] "+w.map(nick).join(", "))});
+  if(manitoPairs().length){out.push("");out.push("[마니또]");manitoPairs().forEach(p=>out.push("- "+nick(p[0])+" → "+nick(p[1])))}return out}
 function vEnd(m){const sc=scores(),top=sc.length?sc[0].n:0,w=el("div","card");
   w.appendChild(el("h2","","🏆 2026 대상"));w.appendChild(el("div","food",sc.filter(s=>s.n===top).map(s=>nick(s.pid)).join(", ")||"모두"));m.appendChild(w);
   scoreCard(m,"최종 점수판");
@@ -388,13 +515,26 @@ function vEnd(m){const sc=scores(),top=sc.length?sc[0].n:0,w=el("div","card");
   m.appendChild(c);m.appendChild(copyBtn("회고록 복사하기",()=>memoir().join("\n"),"복사했어요! 단톡방에 붙여 넣기"))}
 
 function renderFoot(){const f=$("foot"),st=step(),ph=phase(),s=state();f.textContent="";
+  if(ph==="anon"||ph==="unmask"){const rk=readyKey(),n=pids().filter(p=>has(rk,p)).length,all=pids().length,mine=has(rk,S.me),bar=el("div","hostbar");
+    const b=el("button","btn",mine?"다른 사람을 기다리는 중 ("+n+"/"+all+")":(ph==="anon"?"정체 공개 보기":"다음으로 넘어가기")+" ("+n+"/"+all+")");
+    b.disabled=mine;b.onclick=()=>put("a|"+rk+"|"+S.me,true,true);
+    if(S.host){const back=el("button","btn ghost","◀");back.setAttribute("aria-label","이전으로");back.onclick=prev;bar.append(back,b);
+      const sk=el("button","skip",S.skipArm?"한 번 더 누르면 바로 넘어가요":"자리를 비운 사람이 있나요? 기다리지 않고 넘기기");sk.type="button";
+      sk.onclick=()=>{if(S.skipArm){S.skipArm=false;next()}else{S.skipArm=true;renderFoot()}};bar.appendChild(sk)}
+    else{bar.style.gridTemplateColumns="1fr";bar.appendChild(b)}
+    f.appendChild(bar);return}
   if(!S.host){f.appendChild(el("div","wait","호스트가 넘겨줄 때까지 기다려요"));return}
   const bar=el("div","hostbar"),back=el("button","btn ghost","◀"),nx=el("button","btn");
   back.setAttribute("aria-label","이전으로");back.disabled=s.step===0&&s.phase===0;back.onclick=prev;
-  const done=ansOf(doneKey(st,ph)).length,all=pids().length,cnt=" ("+done+"/"+all+") ▶";
-  nx.textContent=st.type==="lobby"?"시상식 시작 ▶":st.type==="end"?"끝! 수고했어요":st.type==="meme"&&ph==="answer"?"심사 시작"+cnt:ph==="judge"?"득점 공개"+cnt:
-    st.type==="myform"?"답변 보러 가기"+cnt:st.type==="letter"?"폐막식으로"+cnt:ph==="answer"?"결과 공개"+cnt:ph==="anon"?"정체 공개 ▶":"다음으로 ▶";
-  nx.disabled=st.type==="end";nx.onclick=next;bar.append(back,nx);f.appendChild(bar)}
+  const done=doneCount(st,ph),all=pids().length,cnt=" ("+done+"/"+all+") ▶",gate=(ph==="answer"||ph==="judge")&&done<all;
+  const noDraw=st.type==="manito"&&ph==="draw"&&!manitoPairs().length;
+  nx.textContent=st.type==="lobby"?"시상식 시작 ▶":ph==="draw"?"마니또 전체 공개 ▶":st.type==="end"?"끝! 수고했어요":ph==="more"?"제안 없이 다음 코너로 ▶":st.type==="award"&&ph==="answer"?"수상자 공개"+cnt:
+    st.type==="myform"?"답변 보러 가기"+cnt:st.type==="letter"?"폐막식으로"+cnt:ph==="answer"?"결과 공개"+cnt:"다음으로 ▶";
+  if(gate&&!S.force)nx.textContent="제출 기다리는 중 ("+done+"/"+all+")";
+  nx.disabled=st.type==="end"||noDraw||(gate&&!S.force);nx.onclick=()=>{S.force=false;S.skipArm=false;next()};bar.append(back,nx);
+  if(gate){const sk=el("button","skip",S.force?"이제 위 버튼으로 넘길 수 있어요":S.skipArm?"한 번 더 누르면 안 낸 사람 없이 넘길 수 있어요":"자리를 비운 사람이 있나요? 안 낸 사람 빼고 넘기기");
+    sk.type="button";sk.onclick=()=>{if(S.skipArm)S.force=true;else S.skipArm=true;renderFoot()};bar.appendChild(sk)}
+  f.appendChild(bar)}
 
 /* ===== 6. 도트 MC 여니 ===== */
 const PAL={K:"#1a0f2b",H:"#7a4a2e",S:"#ffe9c9",P:"#ff9db0",E:"#1a0f2b",D:"#ff7fa3",W:"#ffffff",G:"#ffcf4a",R:"#e8476a",M:"#c9c9de"};
@@ -402,12 +542,13 @@ const SPRITE=["..KK........KK..",".KHHK.KKKK.KRRK.",".KHHKKHHHHKKRRK.","..KKHHHH
 ".KHSSSSSSSSSSHK.",".KHSEESSSSEESHK.",".KHSEESSSSEESHK.",".KHPPSSKKSSPPHK.",".KHSSSSSSSSSSHK.","..KKSSSSSSSSKK..","....KKWGGWKK..GG",
 "...KDDDGGDDDK.GG","..KDDDDDDDDDDKKM","..KSKDDDDDDDKSSK","..KKKDDDDDDDKKK.","...KDDWDDDWDDK..","...KKKKKKKKKKK.."];
 function drawMC(blink){const cx=$("mc").getContext("2d");cx.clearRect(0,0,16,20);
-  SPRITE.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch===".")return;let c=PAL[ch];if(blink&&ch==="E"&&y===8)c=PAL.S;cx.fillStyle=c;cx.fillRect(x,y,1,1)}))}
+  SPRITE.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch===".")return;let c=PAL[ch];if(blink&&ch==="E"&&y===8)c=PAL.S;if(MOOD==="happy"&&ch==="E"&&y===9)c=PAL.S;cx.fillStyle=c;cx.fillRect(x,y,1,1)}));
+  if(MOOD==="wow"){cx.fillStyle=PAL.K;cx.fillRect(7,11,2,1)}}
 drawMC(false);setInterval(()=>{drawMC(true);setTimeout(()=>drawMC(false),160)},3200);
 
 /* ===== 7. 시작 ===== */
 if(DEMO){S.ready=true;lastView="join";$("joinBtn").onclick=join;$("nick").addEventListener("keydown",e=>{if(e.key==="Enter")join()})}
-else{$("main").textContent="";initRemote()}
+else{const m=$("main");m.textContent="";const c=el("div","card");c.appendChild(el("p","","저장소에 연결하는 중이에요. 잠시만요~"));m.appendChild(c);initRemote()}
 </script>
 </body>
 </html>
