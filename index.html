@@ -112,6 +112,16 @@ button.ans{text-align:left;width:100%;cursor:pointer;border-radius:0}
 .emo{font-size:22px;background:var(--ink);border:2px solid var(--gold);padding:4px 10px;cursor:pointer;border-radius:0}
 .fly{position:fixed;bottom:70px;font-size:34px;pointer-events:none;animation:fly 1.8s ease-out forwards;z-index:5}
 @keyframes fly{to{transform:translateY(-70vh) rotate(20deg);opacity:0}}
+.adm-btn{position:fixed;top:10px;right:10px;z-index:8;background:var(--gold);color:var(--ink);border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:4px 10px;font-family:var(--display);font-size:13px;cursor:pointer;border-radius:0}
+.adm{position:fixed;inset:0;z-index:10;background:rgba(10,5,20,.88);overflow:auto;padding:16px;display:flex;justify-content:center;align-items:flex-start}
+.adm .card{max-width:440px;width:100%;display:flex;flex-direction:column;gap:10px}
+.adm h2{margin:6px 0 0}
+.adm .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.adm .prow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:2px dashed var(--ink)}
+.adm .mini{padding:6px 10px;font-size:13px;width:auto;box-shadow:2px 2px 0 var(--ink)}
+.adm .jump{display:flex;flex-direction:column;gap:6px}
+.adm .jump .pick{text-align:left;padding:8px 10px;font-size:14px}
+.adm .danger{background:var(--pink)}
 .hostbar{position:sticky;bottom:0;display:grid;grid-template-columns:64px 1fr;gap:10px;padding:10px 16px 14px;background:var(--ink);border-top:3px solid var(--gold)}
 .wait{padding:10px 16px 14px;background:var(--ink);border-top:3px solid var(--gold);text-align:center;font-size:13px}
 </style>
@@ -219,6 +229,7 @@ const ansOf=sid=>pids().filter(p=>has(sid,p)).map(p=>({pid:p,v:A(sid,p)}));
 const joined=()=>!!S.me&&("p|"+S.me) in S.kv;
 
 let sb=null,chan=null;const pending={};
+function del(k){delete S.kv[k];delete pending[k];render(true);if(sb)sb.from("party").delete().eq("room",ROOM).eq("k",k).then(r=>{if(r.error)banner("지우지 못했어요. 와이파이를 확인해 주세요.",true)})}
 function put(k,v,force){S.kv[k]=v;pending[k]=Date.now();render(force);
   if(sb)sb.from("party").upsert({room:ROOM,k:k,v:v}).then(r=>{if(r.error)banner("저장하지 못했어요. 와이파이를 확인해 주세요.",true)})}
 function banner(t,bad){const d=$("demo");d.textContent=t;d.className="demo"+(bad?" bad":"")}
@@ -298,7 +309,7 @@ function doneKey(st,ph){if(st.type==="award"){const a=awardList()[state().sub];r
 let lastView="",lastStep="",lastSig="";
 function render(force){
   if(!DEMO&&!S.ready)return;
-  if(!joined()){$("round").textContent="입장 대기 중";say(LINES.join);setMC(null);$("foot").textContent="";
+  if(!joined()){$("round").textContent="입장 대기 중";say(LINES.join);setMC(null);$("foot").textContent="";renderAdmin();
     if(lastView!=="join"){lastView="join";vJoin($("main"))}return}
   const st=step(),ph=phase(),sk=JSON.stringify(state());
   if(sk!==lastStep){lastStep=sk;S.foodIdx=0;S.foodPick={};S.sel={};S.force=false;S.skipArm=false;S.sugOpen=false;S.redraw=false;force=true}
@@ -307,7 +318,7 @@ function render(force){
   const sl=st.type==="myshow"?myList().length:st.type==="award"?awardList().length:0;
   $("round").textContent=ph==="more"?"4부 · 어워즈 추가 제안":sl?st.round+" "+(state().sub+1)+"/"+sl:st.round;
   say(lineFor(st,ph));setMC(st,ph);
-  renderFoot();pendingModal();
+  renderFoot();pendingModal();renderAdmin();
   if(!force&&view===lastView&&(ph==="answer"||ph==="judge")){const c=$("count");if(c)fillCount(c);lastSig=sig;return}
   if(!force&&view===lastView&&sig===lastSig)return;
   lastView=view;lastSig=sig;
@@ -339,9 +350,47 @@ function vLobby(m){const c=el("div","card");c.appendChild(el("h2","","입장한 
   const b=el("div","chips");pids().forEach(p=>b.appendChild(el("span","chip done"+(p===S.me?" me":""),nick(p))));c.appendChild(b);
   c.appendChild(el("p","hint","총 6부 · 약 60분 · 답변은 MC가 공개할 때까지 서로 안 보여요"));m.appendChild(c);
   if(S.host)wipeBtn(m)}
+function doWipe(){if(sb)sb.from("party").delete().eq("room",ROOM).then(()=>{S.kv={};lastView="";pull()});else{S.kv={};lastView="";render(true)}}
+function resetAnswers(){const keep={};pids().forEach(p=>keep["p|"+p]=S.kv["p|"+p]);S.kv=keep;lastView="";
+  if(sb)sb.from("party").delete().eq("room",ROOM).not("k","like","p|%").then(()=>{put("state",{step:0,phase:0,sub:0},true)});else put("state",{step:0,phase:0,sub:0},true)}
+
+/* ===== 관리자 모드: 호스트 화면 오른쪽 위 버튼 ===== */
+function renderAdmin(){if(!S.host)return;let b=$("admBtn");
+  if(!b){b=el("button","adm-btn","🛠 관리자");b.id="admBtn";b.type="button";b.setAttribute("aria-label","관리자 메뉴 열기");
+    b.onclick=()=>{S.adminOpen=!S.adminOpen;S.admArm="";drawAdmin()};document.body.appendChild(b)}
+  if(S.adminOpen)drawAdmin()}
+function armBtn(id,label,armedLabel,fn,cls){const b=el("button","btn "+(cls||"ghost"),S.admArm===id?armedLabel:label);b.type="button";
+  b.onclick=()=>{if(S.admArm===id){S.admArm="";fn()}else{S.admArm=id;drawAdmin()}};return b}
+function drawAdmin(){let box=$("adm");const y=box?box.scrollTop:0;if(box)box.remove();if(!S.adminOpen||!S.host)return;
+  box=el("div","adm");box.id="adm";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","관리자 모드");
+  box.onclick=e=>{if(e.target===box){S.adminOpen=false;drawAdmin()}};
+  const c=el("div","card");c.appendChild(el("h2","","🛠 관리자 모드"));
+  const s=state(),n=pids().length;c.appendChild(el("p","","지금 위치: "+$("round").textContent+" · 입장 "+n+"명"));
+  const r=el("div","row"),pv=el("button","btn ghost","◀ 이전"),nx=el("button","btn","다음 ▶");
+  pv.disabled=s.step===0&&s.phase===0;pv.onclick=()=>{S.force=false;prev()};nx.disabled=s.step>=STEPS.length-1;nx.onclick=()=>{S.force=false;S.skipArm=false;next()};r.append(pv,nx);c.appendChild(r);
+  c.appendChild(el("p","hint","다음 버튼은 제출을 안 한 사람이 있어도 바로 넘어가요."));
+  c.appendChild(el("h2","","코너로 바로 가기"));const j=el("div","jump");
+  STEPS.forEach((st,i)=>{if(st.type==="myshow")return;const b=el("button","pick"+(s.step===i?" on":""),(s.step===i?"▶ ":"")+st.round);b.type="button";b.onclick=()=>{go(i,0,0)};j.appendChild(b)});
+  c.appendChild(j);c.appendChild(el("p","hint","'누가 썼게'는 '나의 2026'에서 다음으로 넘기면 나와요."));
+  c.appendChild(el("h2","","참가자 "+n+"명"));
+  if(!n)c.appendChild(el("p","hint","아직 아무도 입장하지 않았어요."));
+  pids().forEach(p=>{const row=el("div","prow");row.appendChild(el("span","",nick(p)+(p===S.me?" (나)":"")));
+    const k=armBtn("kick:"+p,"내보내기","한 번 더 누르면 내보내요",()=>del("p|"+p),"ghost mini");if(p===S.me)k.disabled=true;row.appendChild(k);c.appendChild(row)});
+  c.appendChild(el("p","hint","테스트하다 남은 닉네임이나 나간 친구를 빼 주세요. 빼면 '제출 기다리는 중' 인원에서도 빠져요."));
+  c.appendChild(el("h2","","초기화"));
+  c.appendChild(armBtn("pos","진행 위치만 처음(대기실)으로","한 번 더 누르면 대기실로 가요",()=>go(0,0,0)));
+  c.appendChild(el("p","hint","참가자와 답변은 그대로 남아요."));
+  c.appendChild(armBtn("ans","답변만 지우고 처음부터 다시","한 번 더 누르면 답변이 전부 지워져요",resetAnswers));
+  c.appendChild(el("p","hint","참가자는 그대로 두고, 음식·답변·투표·제안·마니또를 전부 지워요. 리허설 끝나고 쓰기 좋아요."));
+  c.appendChild(armBtn("all","전부 초기화 (참가자까지)","한 번 더 누르면 정말 전부 지워져요",doWipe,"danger"));
+  c.appendChild(el("p","hint","모두 닉네임부터 다시 입장해야 해요. 파티 시작 직전에 쓰면 딱 좋아요."));
+  const cl=el("button","btn","닫기");cl.onclick=()=>{S.adminOpen=false;drawAdmin()};c.appendChild(cl);
+  box.appendChild(c);document.body.appendChild(box);box.scrollTop=y}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.adminOpen){S.adminOpen=false;drawAdmin()}});
+
 function wipeBtn(m){const w=el("button","btn ghost",wipeArmed?"한 번 더 누르면 입장과 답변이 전부 지워져요":"기록 전부 지우고 새로 시작");
   w.onclick=()=>{if(!wipeArmed){wipeArmed=true;render(true);return}wipeArmed=false;
-    if(sb)sb.from("party").delete().eq("room",ROOM).then(()=>{S.kv={};pull()});else{S.kv={};lastView="";render(true)}};m.appendChild(w)}
+    doWipe()};m.appendChild(w)}
 
 const SUG={food:{t:"빠진 유행 음식이 있나요?",d:"목록에 없는 올해 유행 음식이 떠오르면 추가해 주세요. 추가하면 모두의 화면에 먹어봤는지 묻는 창이 떠요.",b:"유행 음식 제안하기",p:"음식 이름 (16자까지)",n:16,go:"모두에게 물어보기",base:()=>FOODS},
   my:{t:"묻고 싶은 질문이 있나요?",d:"질문을 추가하면 모두가 답하게 돼요. 답변은 누가 썼게에서 같이 공개돼요.",b:"질문 제안하기",p:"질문 (30자까지)",n:30,go:"모두에게 물어보기",base:()=>MYQ},
